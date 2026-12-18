@@ -1,4 +1,4 @@
-# AfyaPlus Triage Engine — Revised Week 1 Capstone
+# AfyaPlus Triage Engine
 
 ## Overview
 The AfyaPlus Triage Engine is a production-grade inference system designed to process patient messages, extract clinical data, and route them based on urgency. It implements a resilient dual-pathway architecture (Cloud + Local Fallback) with strict performance and safety constraints.
