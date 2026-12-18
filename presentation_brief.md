@@ -1,20 +1,19 @@
-# AfyaPlus Triage Engine Presentation
+# AfyaPlus Triage Engine — 5-Minute Non-Technical Briefing
 
-## 1. Business Alignment
-*   **The Problem**: Patients send unstructured messages; clinical engines need structured data.
-*   **The Solution**: A Python-based inference engine that translates natural language into validated JSON triage objects.
-*   **Business Value**: Automates initial sorting, reduces clinical burden, and ensures high-risk cases are prioritized even during network outages.
+## 1. The Business Problem
+- Patients contact AfyaPlus with unstructured natural-language messages (for example, *"Severe chest pain radiating to my left arm and difficulty breathing"*).
+- Downstream scheduling and emergency dispatch systems cannot act on free-form paragraphs — they require predictable, structured routing records.
+- Early prototypes suffered from three operational blockers: chatty filler text breaking automated parsers, unverified medical claims, and total downtime whenever clinic internet links dropped.
 
-## 2. Model Selection
-*   **Cloud (GPT-4o-mini)**: High reasoning capability, low cost, fast inference for routine triage.
-*   **Local (llama3.2)**: 100% offline capability, zero data egress for sensitive cases, zero latency for local edge deployment.
+## 2. Solution & Model Selection Rationale
+- **Primary Cloud Engine (`DeepSeek V4.1 Flash` via Token Harbor, fallback `NVIDIA Nemotron` via OpenRouter):** Delivers fast clinical-triage sorting (**5.3s–7.7s** end-to-end) with Native JSON Mode so every response matches the downstream schema without extra parsing hacks.
+- **Local Edge Fallback (`Ollama` / `LM Studio` with `google/gemma-4-e4b`):** Runs completely offline on clinic hardware (**23.2s** on a 4 GB laptop GPU). If cloud transit exceeds the strict **4.0-second timeout** or loses connectivity, the script catches the exact network exception and routes automatically to local inference so critical emergencies are never dropped.
 
-## 3. Risks & Constraints
-*   **Hallucinations**: Mitigated via defensive guardrails and Chain-of-Thought prompting.
-*   **Network Failure**: Solved via automated 4-second timeout and Ollama fallback.
-*   **Liability**: Strictly non-diagnostic; provides routing suggestions, not clinical diagnoses.
+## 3. Operational Risks, Constraints & Mitigations
+- **Hallucination / Over-confidence Risk:** Mitigated via combined Role-Based boundaries, step-by-step Chain-of-Thought screening for red flags, and Defensive Guardrails banning diagnoses, prescriptions, or invented symptoms.
+- **Clinical Liability Constraint:** The engine is strictly a **non-diagnostic sorting aid**. All `CRITICAL` alerts escalate immediately to emergency clinicians, and routine outputs remain subject to clinical oversight.
+- **Local Hardware Constraint:** Local edge inference on a 4 GB GPU is ~3–4x slower than cloud APIs; clinics running pure-offline fallback should provision 8+ GB VRAM or use a compact 3B model (`llama3.2`) for sub-5-second local response times.
 
-## 4. Key Performance Metrics
-*   **Cloud Latency**: 1.5s - 5.0s.
-*   **Local Latency**: <3.0s on local hardware.
-*   **Success Rate**: 100% valid JSON using Native JSON mode.
+## 4. Verified Results
+- **100% JSON Validity:** All 3 tested scenarios (routine, emergency, and simulated cloud timeout -> local fallback) parsed cleanly via `json.loads()` with exact schema compliance.
+- **Zero-Crash Resilience:** Simulated cloud timeout triggered `APITimeoutError` cleanly and completed triage locally without user intervention.

@@ -1,5 +1,5 @@
 # llm_client.py - provider-agnostic OpenAI-compatible client.
-# Prefers Token Harbor (DeepSeek V4.1 Flash) to avoid rate limits; falls back to OpenRouter.
+# Prefers Token Harbor (DeepSeek V4.1 Flash); falls back to OpenRouter (NVIDIA Nemotron).
 import os
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -7,36 +7,35 @@ from openai import OpenAI
 load_dotenv()
 
 
-def build_client():
-    """Return (client, model_name) choosing the best configured provider.
-    Returns (None, None) if no key is configured, so offline parts still run."""
-    th_key = os.getenv("TOKENHARBOR_API_KEY")
+def build_client(timeout: float = 4.0):
+    """Return (client, model_name) choosing the best configured cloud provider."""
+    th_key = os.getenv("TOKENHARBOR_API_KEY", "").strip()
     if th_key:
         client = OpenAI(
             api_key=th_key,
             base_url=os.getenv("TOKENHARBOR_BASE_URL", "https://tokenharbor.ai/v1"),
+            timeout=timeout,
         )
-        return client, os.getenv("TOKENHARBOR_MODEL", "deepseek-v4.1-flash")
+        return client, os.getenv("TOKENHARBOR_MODEL", "deepseek-v4.1-flash:free")
 
-    or_key = os.getenv("OPENROUTER_API_KEY")
+    or_key = os.getenv("OPENROUTER_API_KEY", "").strip()
     if or_key:
         client = OpenAI(
             api_key=or_key,
             base_url=os.getenv("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),
+            timeout=timeout,
             default_headers={
                 "HTTP-Referer": os.getenv("OPENROUTER_HTTP_REFERER", "https://afyaplus.health"),
                 "X-Title": os.getenv("OPENROUTER_APP_TITLE", "AfyaPlus Health Assistant"),
             },
         )
-        return client, os.getenv("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b")
+        return client, os.getenv("OPENROUTER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b:free")
 
     return None, None
 
 
 def chat(system_prompt: str, user_message: str, temperature: float = 0.2, max_tokens: int = 300):
-    """Send one system+user message pair. Returns the assistant text, or a clear message
-    if no provider is configured."""
-    client, model = build_client()
+    client, model = build_client(timeout=10.0)
     if client is None:
         return "[offline] No Token Harbor or OpenRouter key configured. Set one in .env to call the model."
     response = client.chat.completions.create(
